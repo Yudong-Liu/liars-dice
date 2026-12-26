@@ -129,7 +129,9 @@ const state = {
   soloMode: false,
   soloDice: [1, 2, 3, 4, 5],
   soloRolls: 0,
-  soloOpened: false
+  soloOpened: false,
+  // 摇完后偷看/开盅即自动锁定，防止拿动手机误触发重摇
+  diceLocked: false
 };
 
 // ===== DOM 引用 =====
@@ -394,6 +396,7 @@ document.getElementById('btn-solo-local').addEventListener('click', () => {
   state.soloDice = rollLocal5Dice();
   state.soloRolls = 0;
   state.soloOpened = false;
+  state.diceLocked = false;
   setPeeking(false);
   cupArena.classList.remove('opened');
   renderAll();
@@ -407,6 +410,7 @@ document.getElementById('btn-solo-open').addEventListener('click', () => {
   setPeeking(false);
   cupArena.classList.toggle('opened', state.soloOpened);
   if (state.soloOpened) {
+    if (state.soloRolls > 0) state.diceLocked = true;
     soundEngine.playReveal(true);
   } else {
     soundEngine.playTableThud();
@@ -415,6 +419,7 @@ document.getElementById('btn-solo-open').addEventListener('click', () => {
 });
 
 function leaveCurrentRoom() {
+  state.diceLocked = false;
   if (state.soloMode) {
     state.soloMode = false;
     state.soloOpened = false;
@@ -432,13 +437,26 @@ function leaveCurrentRoom() {
 document.getElementById('btn-lobby-leave').addEventListener('click', leaveCurrentRoom);
 document.getElementById('btn-game-leave').addEventListener('click', leaveCurrentRoom);
 
-// ===== 色盅摇骰与按住偷看 =====
+// ===== 色盅摇骰、自动锁定与按住偷看 =====
 function canRollNow() {
+  if (state.diceLocked) return false;
   if (state.soloMode) return true;
   if (!state.room) return false;
   if (state.room.mode === 'turn') return state.room.phase === 'rolling';
   if (state.room.mode === 'cup') return state.room.phase === 'cup_active';
   return false;
+}
+
+function lockDiceAfterViewing() {
+  if (state.diceLocked) return;
+  const hasRolled = state.soloMode
+    ? state.soloRolls > 0
+    : Boolean(getMe()?.hasRolled && state.room && state.room.phase !== 'revealed');
+  if (!hasRolled) return;
+
+  state.diceLocked = true;
+  showToast('🔒 点数已锁定（防误摇），继续摇请点「解锁重摇」');
+  renderAll();
 }
 
 function triggerManualShake() {
@@ -483,10 +501,29 @@ function setPeeking(flag) {
   cupArena.classList.toggle('peeking', flag);
   if (flag) {
     soundEngine.playCupLift();
+    // 摇完后只要掀开偷看，立即锁定点数防止晃动误刷
+    lockDiceAfterViewing();
   }
 }
 
-btnShakeDice.addEventListener('click', triggerManualShake);
+btnShakeDice.addEventListener('click', () => {
+  soundEngine.unlock();
+  if (state.diceLocked) {
+    state.diceLocked = false;
+    if (state.soloMode && state.soloOpened) {
+      state.soloOpened = false;
+      cupArena.classList.remove('opened');
+    }
+    renderAll();
+    if (state.motionEnabled) {
+      showToast('🔓 已解锁！现在晃动手机或再点「摇骰子」重新摇');
+    } else {
+      triggerManualShake();
+    }
+    return;
+  }
+  triggerManualShake();
+});
 
 // 彻底阻止 iOS Safari 长按选中文本或弹出放大镜/系统菜单
 document.addEventListener('selectstart', (e) => {
@@ -744,7 +781,11 @@ function renderSoloGame() {
   });
 
   btnShakeDice.disabled = false;
-  btnShakeDice.textContent = state.soloRolls > 0 ? '再摇一次' : '摇骰子';
+  if (state.diceLocked) {
+    btnShakeDice.textContent = '🔓 解锁重摇';
+  } else {
+    btnShakeDice.textContent = state.soloRolls > 0 ? '再摇一次' : '摇骰子';
+  }
 
   const btnSoloOpen = document.getElementById('btn-solo-open');
   btnSoloOpen.textContent = state.soloOpened ? '盖回色盅' : '开盅亮牌';
@@ -752,11 +793,13 @@ function renderSoloGame() {
 
   const statusEl = document.getElementById('turn-status-text');
   if (state.soloOpened) {
-    statusEl.textContent = '已开盅亮牌！点「再摇一次」或晃动手机重新开始';
+    statusEl.textContent = '🔒 已开盅亮牌！下一局请点「解锁重摇」';
   } else if (state.soloRolls === 0) {
     statusEl.textContent = '晃动手机或点击色盅开始摇骰子';
+  } else if (state.diceLocked) {
+    statusEl.textContent = '🔒 已锁定（晃动不会重摇）· 可随时偷看，重摇点「解锁重摇」';
   } else {
-    statusEl.textContent = '已摇好！按住色盅（或立起手机）偷看，需要时点下方开盅亮牌';
+    statusEl.textContent = '已摇好！按住色盅（或立起手机）偷看后将自动锁定';
   }
 }
 
@@ -910,16 +953,22 @@ function renderGame() {
   if (room.mode === 'turn') {
     if (room.phase === 'rolling') {
       btnShakeDice.disabled = false;
-      btnShakeDice.textContent = me?.hasRolled ? '再摇一次' : '摇骰子';
-      statusEl.textContent = me?.hasRolled
-        ? '已摇好！按住色盅可偷看，等待其他玩家...'
-        : '晃动手机或点击色盅摇骰子';
+      btnShakeDice.textContent = state.diceLocked
+        ? '🔓 解锁重摇'
+        : me?.hasRolled
+          ? '再摇一次'
+          : '摇骰子';
+      statusEl.textContent = state.diceLocked
+        ? '🔒 已锁定（防误摇）· 等待其他玩家，重摇请点「解锁重摇」'
+        : me?.hasRolled
+          ? '已摇好！按住色盅偷看后将自动锁定，等待其他玩家...'
+          : '晃动手机或点击色盅摇骰子';
       if (isHost && room.players.some((p) => !p.hasRolled)) {
         btnForceBid.classList.remove('hidden');
       }
     } else if (room.phase === 'bidding') {
       btnShakeDice.disabled = true;
-      btnShakeDice.textContent = '已锁定';
+      btnShakeDice.textContent = '🔒 已锁定';
       const activeP = room.players.find((p) => p.id === room.currentTurnPlayerId);
       const isMyTurn = room.currentTurnPlayerId === state.playerId;
       statusEl.textContent = isMyTurn
@@ -929,10 +978,16 @@ function renderGame() {
   } else {
     // 纯电子色盅模式
     btnShakeDice.disabled = false;
-    btnShakeDice.textContent = me?.hasRolled ? '重摇骰子' : '摇骰子';
-    statusEl.textContent = me?.hasRolled
-      ? '按住色盅偷看自己的点数 · 口头叫点后点击下方开盅'
-      : '晃动手机或点击色盅开始摇骰子';
+    btnShakeDice.textContent = state.diceLocked
+      ? '🔓 解锁重摇'
+      : me?.hasRolled
+        ? '重摇骰子'
+        : '摇骰子';
+    statusEl.textContent = state.diceLocked
+      ? '🔒 已锁定（防误摇）· 可随时偷看，口头叫点后点下方开盅'
+      : me?.hasRolled
+        ? '已摇好！按住色盅偷看后将自动锁定'
+        : '晃动手机或点击色盅开始摇骰子';
   }
 
   // 回合叫点面板 vs 纯电子色盅面板
@@ -1156,6 +1211,7 @@ socket.on('player_shook', ({ playerId, playerName }) => {
 
 socket.on('game_event', (evt) => {
   if (evt.type === 'round_started') {
+    state.diceLocked = false;
     setPeeking(false);
     showToast(`第 ${evt.round} 局开始，快摇骰子吧！`);
   } else if (evt.type === 'bidding_started') {
