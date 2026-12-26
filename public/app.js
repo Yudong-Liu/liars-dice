@@ -123,7 +123,12 @@ const state = {
   soundEnabled: true,
   // 纯电子色盅模式开盅点算器
   counterFace: null,
-  counterIsZhai: false
+  counterIsZhai: false,
+  // 单机本地色盅模式（免建房）
+  soloMode: false,
+  soloDice: [1, 2, 3, 4, 5],
+  soloRolls: 0,
+  soloOpened: false
 };
 
 // ===== DOM 引用 =====
@@ -216,7 +221,12 @@ const shakeDetector = new ShakeDetector({
     applyGravityTilt(tx, ty);
   },
   onTiltPeek(shouldPeek) {
-    if (!state.room || state.room.phase === 'revealed' || state.isShakingAnim) return;
+    if (state.isShakingAnim) return;
+    if (state.soloMode) {
+      if (!state.soloOpened) setPeeking(shouldPeek);
+      return;
+    }
+    if (!state.room || state.room.phase === 'revealed') return;
     setPeeking(shouldPeek);
   },
   onShakeTick(intensity) {
@@ -361,7 +371,45 @@ document.getElementById('btn-start-game').addEventListener('click', () => {
   });
 });
 
+function rollLocal5Dice() {
+  return Array.from({ length: 5 }, () => Math.floor(Math.random() * 6) + 1).sort((a, b) => a - b);
+}
+
+document.getElementById('btn-solo-local').addEventListener('click', () => {
+  soundEngine.unlock();
+  state.soloMode = true;
+  state.soloDice = rollLocal5Dice();
+  state.soloRolls = 0;
+  state.soloOpened = false;
+  setPeeking(false);
+  cupArena.classList.remove('opened');
+  renderAll();
+  showToast('已进入单机色盅！晃动手机或点击色盅即可摇骰');
+});
+
+document.getElementById('btn-solo-open').addEventListener('click', () => {
+  if (!state.soloMode) return;
+  soundEngine.unlock();
+  state.soloOpened = !state.soloOpened;
+  setPeeking(false);
+  cupArena.classList.toggle('opened', state.soloOpened);
+  if (state.soloOpened) {
+    soundEngine.playReveal(true);
+  } else {
+    soundEngine.playTableThud();
+  }
+  renderSoloGame();
+});
+
 function leaveCurrentRoom() {
+  if (state.soloMode) {
+    state.soloMode = false;
+    state.soloOpened = false;
+    setPeeking(false);
+    cupArena.classList.remove('opened');
+    showScreen('home');
+    return;
+  }
   socket.emit('leave_room');
   state.room = null;
   updateUrlRoom(null);
@@ -373,6 +421,7 @@ document.getElementById('btn-game-leave').addEventListener('click', leaveCurrent
 
 // ===== 色盅摇骰与按住偷看 =====
 function canRollNow() {
+  if (state.soloMode) return true;
   if (!state.room) return false;
   if (state.room.mode === 'turn') return state.room.phase === 'rolling';
   if (state.room.mode === 'cup') return state.room.phase === 'cup_active';
@@ -383,6 +432,10 @@ function triggerManualShake() {
   if (!canRollNow() || state.isShakingAnim) return;
   soundEngine.unlock();
   setPeeking(false);
+  if (state.soloMode && state.soloOpened) {
+    state.soloOpened = false;
+    cupArena.classList.remove('opened');
+  }
   state.isShakingAnim = true;
   cupArena.classList.add('shaking');
   soundEngine.playShakeSequence();
@@ -396,6 +449,14 @@ function triggerManualShake() {
 }
 
 function commitRollToServer() {
+  if (state.soloMode) {
+    state.soloDice = rollLocal5Dice();
+    state.soloRolls += 1;
+    state.soloOpened = false;
+    cupArena.classList.remove('opened');
+    renderSoloGame();
+    return;
+  }
   socket.emit('roll_dice', {}, (res) => {
     if (!res?.ok && res?.error) {
       showToast(res.error, true);
@@ -418,6 +479,7 @@ btnShakeDice.addEventListener('click', triggerManualShake);
 btnPeekCup.addEventListener('pointerdown', (e) => {
   e.preventDefault();
   soundEngine.unlock();
+  if (state.soloMode && state.soloOpened) return;
   setPeeking(true);
 });
 window.addEventListener('pointerup', () => setPeeking(false));
@@ -427,6 +489,15 @@ window.addEventListener('pointercancel', () => setPeeking(false));
 cupArena.addEventListener('pointerdown', (e) => {
   e.preventDefault();
   soundEngine.unlock();
+  if (state.soloMode) {
+    if (state.soloOpened) return;
+    if (state.soloRolls === 0) {
+      triggerManualShake();
+    } else {
+      setPeeking(true);
+    }
+    return;
+  }
   const me = getMe();
   if (canRollNow() && me && !me.hasRolled) {
     triggerManualShake();
@@ -595,6 +666,12 @@ function getMe() {
 
 // ===== 渲染函数 =====
 function renderAll() {
+  if (state.soloMode) {
+    showScreen('game');
+    renderSoloGame();
+    return;
+  }
+
   const room = state.room;
   if (!room) {
     showScreen('home');
@@ -609,6 +686,43 @@ function renderAll() {
 
   showScreen('game');
   renderGame();
+}
+
+function renderSoloGame() {
+  document.getElementById('game-room-code').textContent = '单机';
+  document.getElementById('game-round-badge').textContent = `已摇 ${state.soloRolls} 次`;
+
+  document.getElementById('players-strip').classList.add('hidden');
+  document.getElementById('bid-banner').classList.add('hidden');
+  document.getElementById('bid-controls').classList.add('hidden');
+  document.getElementById('cup-mode-controls').classList.add('hidden');
+  document.getElementById('reveal-panel').classList.add('hidden');
+  document.getElementById('btn-force-bid').classList.add('hidden');
+
+  document.getElementById('cup-stage').classList.remove('hidden');
+  document.getElementById('solo-mode-controls').classList.remove('hidden');
+
+  myDiceTray.innerHTML = '';
+  const trayTilts = [-6, 4, -3, 6, -5];
+  state.soloDice.forEach((d, idx) => {
+    myDiceTray.appendChild(createDieElement(d, { tilt: trayTilts[idx % trayTilts.length] }));
+  });
+
+  btnShakeDice.disabled = false;
+  btnShakeDice.textContent = state.soloRolls > 0 ? '再摇一次' : '摇骰子';
+
+  const btnSoloOpen = document.getElementById('btn-solo-open');
+  btnSoloOpen.textContent = state.soloOpened ? '盖回色盅' : '开盅亮牌';
+  btnSoloOpen.className = state.soloOpened ? 'btn btn-secondary btn-lg' : 'btn btn-danger btn-lg';
+
+  const statusEl = document.getElementById('turn-status-text');
+  if (state.soloOpened) {
+    statusEl.textContent = '已开盅亮牌！点「再摇一次」或晃动手机重新开始';
+  } else if (state.soloRolls === 0) {
+    statusEl.textContent = '晃动手机或点击色盅开始摇骰子';
+  } else {
+    statusEl.textContent = '已摇好！按住色盅（或立起手机）偷看，需要时点下方开盅亮牌';
+  }
 }
 
 function renderLobby() {
@@ -668,9 +782,12 @@ function renderGame() {
 
   document.getElementById('game-room-code').textContent = room.code;
   document.getElementById('game-round-badge').textContent = `第 ${room.round} 局`;
+  document.getElementById('solo-mode-controls').classList.add('hidden');
+  cupArena.classList.remove('opened');
 
   // 渲染玩家条
   const strip = document.getElementById('players-strip');
+  strip.classList.remove('hidden');
   strip.innerHTML = '';
   room.players.forEach((p) => {
     const isTurn = room.currentTurnPlayerId === p.id;
