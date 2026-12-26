@@ -192,9 +192,33 @@ window.addEventListener(
   { once: true }
 );
 
-// ===== 手机摇一摇传感器 =====
+// ===== 手机重力感应（倾斜 3D 透视 + 倾斜偷看 + 晃动摇骰） =====
 let motionVisualTimer = null;
+function applyGravityTilt(tx, ty) {
+  cupArena.style.setProperty('--tilt-x', tx.toFixed(3));
+  cupArena.style.setProperty('--tilt-y', ty.toFixed(3));
+}
+
+// 桌面端鼠标悬停模拟 3D 重力倾斜（未开启手机传感器时生效）
+cupArena.addEventListener('pointermove', (e) => {
+  if (state.motionEnabled || e.pointerType === 'touch') return;
+  const rect = cupArena.getBoundingClientRect();
+  const nx = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+  const ny = ((e.clientY - rect.top) / rect.height) * 2 - 1;
+  applyGravityTilt(Math.max(-1, Math.min(1, nx)), Math.max(-1, Math.min(1, ny)));
+});
+cupArena.addEventListener('pointerleave', () => {
+  if (!state.motionEnabled) applyGravityTilt(0, 0);
+});
+
 const shakeDetector = new ShakeDetector({
+  onTilt(tx, ty) {
+    applyGravityTilt(tx, ty);
+  },
+  onTiltPeek(shouldPeek) {
+    if (!state.room || state.room.phase === 'revealed' || state.isShakingAnim) return;
+    setPeeking(shouldPeek);
+  },
   onShakeTick(intensity) {
     if (!canRollNow()) return;
     soundEngine.playDiceClack(intensity);
@@ -218,8 +242,8 @@ btnMotionToggle.addEventListener('click', async () => {
     shakeDetector.disable();
     state.motionEnabled = false;
     btnMotionToggle.classList.remove('active');
-    btnMotionToggle.textContent = '摇一摇';
-    showToast('已关闭摇一摇感应');
+    btnMotionToggle.textContent = '重力感应';
+    showToast('已关闭重力感应');
     return;
   }
 
@@ -227,8 +251,8 @@ btnMotionToggle.addEventListener('click', async () => {
   if (res.ok) {
     state.motionEnabled = true;
     btnMotionToggle.classList.add('active');
-    btnMotionToggle.textContent = '感应中';
-    showToast('摇一摇已开启！晃动手机即可摇骰子');
+    btnMotionToggle.textContent = '重力中';
+    showToast('重力感应已开启！晃动摇骰 · 倾斜立体透视 · 立起自动偷看');
   } else {
     showToast(res.reason, true);
   }

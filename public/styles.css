@@ -747,6 +747,9 @@ body::before {
   user-select: none;
   touch-action: manipulation;
   outline: none;
+  perspective: 720px;
+  --tilt-x: 0;
+  --tilt-y: 0;
 }
 
 /* 桌垫光圈：深胡桃木外框 + 绒布凹槽 + 顶部暖光投射 */
@@ -768,9 +771,11 @@ body::before {
   align-items: center;
   justify-content: center;
   padding-top: 8px;
+  transform: rotateX(calc(var(--tilt-y) * -7deg)) rotateY(calc(var(--tilt-x) * 8deg));
+  transition: transform 0.12s ease-out;
 }
 
-/* 玩家自己的 5 颗骰子 */
+/* 玩家自己的 5 颗骰子（随重力微滑） */
 .my-dice-tray {
   display: flex;
   flex-wrap: wrap;
@@ -779,17 +784,17 @@ body::before {
   gap: 9px;
   width: 178px;
   opacity: 0.08;
-  transform: scale(0.9);
-  transition: opacity 0.22s ease, transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+  transform: scale(0.9) translate(calc(var(--tilt-x) * 8px), calc(var(--tilt-y) * 5px));
+  transition: opacity 0.22s ease, transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .cup-arena.peeking .my-dice-tray,
 .cup-arena.opened .my-dice-tray {
   opacity: 1;
-  transform: scale(1);
+  transform: scale(1) translate(calc(var(--tilt-x) * 9px), calc(var(--tilt-y) * 6px));
 }
 
-/* 动态落桌接触阴影 */
+/* 动态落桌接触阴影（随重力反向偏移） */
 .cup-contact-shadow {
   position: absolute;
   bottom: 18px;
@@ -798,11 +803,12 @@ body::before {
   border-radius: 50%;
   background: radial-gradient(ellipse at 50% 50%, rgba(0, 0, 0, 0.84) 0%, rgba(0, 0, 0, 0.45) 55%, transparent 76%);
   pointer-events: none;
-  transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.3s ease;
+  transform: translate(calc(var(--tilt-x) * -10px), calc(var(--tilt-y) * -5px));
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.3s ease;
 }
 
 .cup-arena.peeking .cup-contact-shadow {
-  transform: translateY(10px) scale(0.76);
+  transform: translate(calc(var(--tilt-x) * -12px), 10px) scale(0.76);
   opacity: 0.32;
 }
 
@@ -811,7 +817,7 @@ body::before {
   opacity: 0.4;
 }
 
-/* 写实皮质色盅 SVG */
+/* 写实皮质色盅 SVG（随重力 3D 透视偏转） */
 .dice-cup {
   position: absolute;
   bottom: 22px;
@@ -821,7 +827,11 @@ body::before {
   align-items: center;
   justify-content: center;
   transform-origin: center bottom;
-  transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s ease;
+  transform:
+    rotateY(calc(var(--tilt-x) * 14deg))
+    rotateX(calc(var(--tilt-y) * -10deg))
+    translateX(calc(var(--tilt-x) * 6px));
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s ease;
   pointer-events: none;
   filter: drop-shadow(0 16px 18px rgba(0, 0, 0, 0.65));
 }
@@ -833,7 +843,12 @@ body::before {
 }
 
 .cup-arena.peeking .dice-cup {
-  transform: translateY(-92px) rotate(-10deg) scale(0.96);
+  transform:
+    translateY(-92px)
+    translateX(calc(var(--tilt-x) * 10px))
+    rotate(-10deg)
+    rotateY(calc(var(--tilt-x) * 14deg))
+    scale(0.96);
 }
 
 .cup-arena.opened .dice-cup {
