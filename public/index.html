@@ -158,21 +158,84 @@
           <div id="turn-status-text" class="stage-status">摇动手机或点击色盅开始摇骰</div>
 
           <div class="cup-arena" id="cup-arena" role="button" tabindex="0" aria-label="色盅交互区">
-            <!-- 桌垫光圈 -->
+            <!-- 真实桌垫光圈与桌面木纹嵌边 -->
             <div class="cup-coaster">
               <!-- 玩家自己的5颗骰子（藏在色盅下） -->
               <div id="my-dice-tray" class="my-dice-tray"></div>
             </div>
 
-            <!-- 皮质色盅主体 -->
-            <div id="dice-cup" class="dice-cup">
-              <div class="cup-top-cap"></div>
-              <div class="cup-body">
-                <div class="cup-stitching"></div>
-                <div class="cup-emblem">骰</div>
-                <div class="cup-rim-highlight"></div>
-              </div>
-              <div class="cup-base-rim"></div>
+            <!-- 色盅落桌接触阴影（掀开时会动态淡化缩小，增强立体感） -->
+            <div class="cup-contact-shadow" aria-hidden="true"></div>
+
+            <!-- 写实皮质色盅主体 (SVG 圆柱光影 + 皮革纹理 + 缝线 + 黄铜徽章) -->
+            <div id="dice-cup" class="dice-cup" aria-hidden="true">
+              <svg class="cup-svg" viewBox="0 0 180 196" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <defs>
+                  <!-- 皮革圆柱体主光影 -->
+                  <linearGradient id="leatherCyl" x1="16" y1="90" x2="164" y2="96" gradientUnits="userSpaceOnUse">
+                    <stop offset="0%" stop-color="#130e0c"/>
+                    <stop offset="16%" stop-color="#2f221b"/>
+                    <stop offset="32%" stop-color="#48352a"/>
+                    <stop offset="48%" stop-color="#2b1f19"/>
+                    <stop offset="76%" stop-color="#18120f"/>
+                    <stop offset="92%" stop-color="#271d17"/>
+                    <stop offset="100%" stop-color="#0e0a09"/>
+                  </linearGradient>
+                  <!-- 顶部皮盖径向高光 -->
+                  <radialGradient id="leatherTop" cx="38%" cy="35%" r="68%">
+                    <stop offset="0%" stop-color="#533e32"/>
+                    <stop offset="52%" stop-color="#2a1e18"/>
+                    <stop offset="100%" stop-color="#120d0b"/>
+                  </radialGradient>
+                  <!-- 拉丝黄铜底圈 -->
+                  <linearGradient id="brassRim" x1="12" y1="168" x2="168" y2="168" gradientUnits="userSpaceOnUse">
+                    <stop offset="0%" stop-color="#4f3b14"/>
+                    <stop offset="22%" stop-color="#b99235"/>
+                    <stop offset="40%" stop-color="#f5df8c"/>
+                    <stop offset="55%" stop-color="#c69d3b"/>
+                    <stop offset="82%" stop-color="#694f1c"/>
+                    <stop offset="100%" stop-color="#3c2c0e"/>
+                  </linearGradient>
+                  <!-- 徽章金属渐变 -->
+                  <radialGradient id="medallionBg" cx="35%" cy="30%" r="70%">
+                    <stop offset="0%" stop-color="#3a2d21"/>
+                    <stop offset="100%" stop-color="#140e0b"/>
+                  </radialGradient>
+                  <!-- 皮革微粒质感滤镜 -->
+                  <filter id="leatherGrain" x="0%" y="0%" width="100%" height="100%">
+                    <feTurbulence type="fractalNoise" baseFrequency="0.65" numOctaves="3" seed="7" result="noise"/>
+                    <feColorMatrix type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 0.16 0" in="noise" result="grain"/>
+                    <feComposite in="grain" in2="SourceGraphic" operator="atop"/>
+                  </filter>
+                </defs>
+
+                <!-- 内部暗红绒布衬里（倾斜掀盅时隐约可见） -->
+                <ellipse cx="90" cy="176" rx="76" ry="15" fill="#2a0f12" stroke="#140809" stroke-width="2"/>
+
+                <!-- 色盅锥形皮革主体 -->
+                <path d="M32 24 C32 18 148 18 148 24 L167 166 C167 180 13 180 13 166 Z" fill="url(#leatherCyl)" filter="url(#leatherGrain)"/>
+
+                <!-- 左侧柔和环境高光带 -->
+                <path d="M44 28 L33 162" stroke="rgba(255,235,205,0.12)" stroke-width="10" stroke-linecap="round"/>
+
+                <!-- 顶部皮盖与倒角边 -->
+                <ellipse cx="90" cy="24" rx="58" ry="13" fill="url(#leatherTop)" stroke="#5b4536" stroke-width="1.2"/>
+                <ellipse cx="90" cy="24" rx="51" ry="9.5" fill="none" stroke="rgba(212,175,55,0.28)" stroke-width="1" stroke-dasharray="4 3"/>
+
+                <!-- 上部弧形马鞍缝线 -->
+                <path d="M30 46 Q90 58 150 46" stroke="#c8a24b" stroke-width="1.4" stroke-dasharray="4.5 3.5" stroke-linecap="round" opacity="0.72"/>
+                <!-- 下部弧形马鞍缝线 -->
+                <path d="M18 148 Q90 163 162 148" stroke="#c8a24b" stroke-width="1.4" stroke-dasharray="4.5 3.5" stroke-linecap="round" opacity="0.65"/>
+
+                <!-- 中央压印黄铜徽章 -->
+                <circle cx="90" cy="100" r="27" fill="url(#medallionBg)" stroke="url(#brassRim)" stroke-width="2"/>
+                <circle cx="90" cy="100" r="22" fill="none" stroke="rgba(235,208,115,0.35)" stroke-width="0.9"/>
+                <text x="90" y="109" text-anchor="middle" fill="#ebd073" font-size="24" font-weight="700" font-family="serif" style="letter-spacing:1px;">骰</text>
+
+                <!-- 底部黄铜包边与厚皮革卷边 -->
+                <path d="M14 159 C14 173 166 173 166 159 L168 168 C168 183 12 183 12 168 Z" fill="url(#brassRim)"/>
+                <path d="M15 160 C15 172 165 172 165 160" stroke="rgba(255,248,220,0.45)" stroke-width="1"/>
+              </svg>
             </div>
           </div>
 

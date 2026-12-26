@@ -21,9 +21,10 @@ const PIP_LAYOUTS = {
   6: [1, 3, 4, 6, 7, 9]
 };
 
-function createDieElement(value, { small = false, matched = false, dimmed = false, isWild = false } = {}) {
+function createDieElement(value, { small = false, matched = false, dimmed = false, isWild = false, tilt = 0 } = {}) {
   const el = document.createElement('div');
   el.className = `die${small ? ' sm' : ''}${matched ? ' matched' : ''}${dimmed ? ' dimmed' : ''}`;
+  if (tilt) el.style.setProperty('--die-rot', `${tilt}deg`);
   el.setAttribute('aria-label', `${value}点`);
 
   const positions = PIP_LAYOUTS[value] || [];
@@ -681,11 +682,12 @@ function renderGame() {
     strip.appendChild(chip);
   });
 
-  // 渲染自己的 5 颗骰子（藏在色盅下）
+  // 渲染自己的 5 颗骰子（藏在色盅下，带自然随机微倾角）
   myDiceTray.innerHTML = '';
+  const trayTilts = [-6, 4, -3, 6, -5];
   if (me?.dice) {
-    me.dice.forEach((d) => {
-      myDiceTray.appendChild(createDieElement(d));
+    me.dice.forEach((d, idx) => {
+      myDiceTray.appendChild(createDieElement(d, { tilt: trayTilts[idx % trayTilts.length] }));
     });
   }
 

@@ -733,12 +733,13 @@ body::before {
   color: var(--brass-bright);
   text-align: center;
   min-height: 20px;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.7);
 }
 
 .cup-arena {
   position: relative;
-  width: 248px;
-  height: 224px;
+  width: 268px;
+  height: 238px;
   display: flex;
   align-items: flex-end;
   justify-content: center;
@@ -748,17 +749,21 @@ body::before {
   outline: none;
 }
 
-/* 桌垫光圈 */
+/* 桌垫光圈：深胡桃木外框 + 绒布凹槽 + 顶部暖光投射 */
 .cup-coaster {
   position: relative;
-  width: 224px;
-  height: 112px;
+  width: 244px;
+  height: 120px;
   border-radius: 50%;
-  background: radial-gradient(ellipse at 50% 50%, #1d352d 0%, #101f1a 72%, #0a1210 100%);
-  border: 2px solid rgba(212, 175, 55, 0.32);
+  background:
+    radial-gradient(ellipse 68% 58% at 50% 42%, rgba(235, 208, 115, 0.08) 0%, transparent 70%),
+    radial-gradient(ellipse at 50% 50%, #1d3a30 0%, #11241d 64%, #091310 100%);
+  border: 3px solid #3a291d;
   box-shadow:
-    inset 0 6px 18px rgba(0, 0, 0, 0.65),
-    0 14px 32px rgba(0, 0, 0, 0.55);
+    inset 0 8px 22px rgba(0, 0, 0, 0.78),
+    inset 0 -2px 8px rgba(212, 175, 55, 0.16),
+    0 0 0 1px rgba(212, 175, 55, 0.32),
+    0 18px 38px rgba(0, 0, 0, 0.68);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -771,11 +776,11 @@ body::before {
   flex-wrap: wrap;
   justify-content: center;
   align-items: center;
-  gap: 8px;
-  width: 170px;
-  opacity: 0.15;
-  transform: scale(0.92);
-  transition: opacity 0.22s ease, transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+  gap: 9px;
+  width: 178px;
+  opacity: 0.08;
+  transform: scale(0.9);
+  transition: opacity 0.22s ease, transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .cup-arena.peeking .my-dice-tray,
@@ -784,104 +789,68 @@ body::before {
   transform: scale(1);
 }
 
-/* 皮质色盅 */
+/* 动态落桌接触阴影 */
+.cup-contact-shadow {
+  position: absolute;
+  bottom: 18px;
+  width: 174px;
+  height: 44px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at 50% 50%, rgba(0, 0, 0, 0.84) 0%, rgba(0, 0, 0, 0.45) 55%, transparent 76%);
+  pointer-events: none;
+  transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.3s ease;
+}
+
+.cup-arena.peeking .cup-contact-shadow {
+  transform: translateY(10px) scale(0.76);
+  opacity: 0.32;
+}
+
+.cup-arena.shaking .cup-contact-shadow {
+  transform: scale(0.82);
+  opacity: 0.4;
+}
+
+/* 写实皮质色盅 SVG */
 .dice-cup {
   position: absolute;
-  bottom: 24px;
-  width: 154px;
-  height: 162px;
+  bottom: 22px;
+  width: 172px;
+  height: 188px;
   display: flex;
-  flex-direction: column;
   align-items: center;
+  justify-content: center;
   transform-origin: center bottom;
-  transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s ease;
+  transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s ease;
   pointer-events: none;
-  filter: drop-shadow(0 18px 20px rgba(0, 0, 0, 0.72));
+  filter: drop-shadow(0 16px 18px rgba(0, 0, 0, 0.65));
+}
+
+.cup-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
 }
 
 .cup-arena.peeking .dice-cup {
-  transform: translateY(-86px) rotate(-8deg) scale(0.96);
+  transform: translateY(-92px) rotate(-10deg) scale(0.96);
 }
 
 .cup-arena.opened .dice-cup {
-  transform: translateY(-135px) rotate(-14deg) scale(0.88);
-  opacity: 0.18;
+  transform: translateY(-140px) rotate(-15deg) scale(0.88);
+  opacity: 0.16;
 }
 
 .cup-arena.shaking .dice-cup {
-  animation: cupShake 0.13s ease-in-out infinite;
+  animation: cupShake 0.12s ease-in-out infinite;
 }
 
 @keyframes cupShake {
   0% { transform: translate(0, 0) rotate(0deg); }
-  25% { transform: translate(-11px, -8px) rotate(-9deg); }
-  50% { transform: translate(10px, -13px) rotate(8deg); }
-  75% { transform: translate(-7px, -4px) rotate(-6deg); }
+  25% { transform: translate(-12px, -9px) rotate(-10deg); }
+  50% { transform: translate(11px, -15px) rotate(9deg); }
+  75% { transform: translate(-8px, -5px) rotate(-7deg); }
   100% { transform: translate(0, 0) rotate(0deg); }
-}
-
-.cup-top-cap {
-  width: 112px;
-  height: 22px;
-  border-radius: 50%;
-  background: radial-gradient(ellipse at 38% 35%, #3d3530 0%, #1d1816 70%, #110e0d 100%);
-  border: 1.5px solid rgba(212, 175, 55, 0.35);
-  z-index: 3;
-  margin-bottom: -11px;
-}
-
-.cup-body {
-  position: relative;
-  width: 142px;
-  height: 136px;
-  background: linear-gradient(100deg, #171312 0%, #322924 28%, #211b18 62%, #110e0d 100%);
-  clip-path: polygon(11% 0%, 89% 0%, 100% 100%, 0% 100%);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
-}
-
-.cup-stitching {
-  position: absolute;
-  top: 22px;
-  left: 14%;
-  right: 14%;
-  height: 1px;
-  border-top: 1.5px dashed rgba(212, 175, 55, 0.38);
-}
-
-.cup-emblem {
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  border: 1.5px solid rgba(212, 175, 55, 0.45);
-  color: rgba(235, 208, 115, 0.85);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 20px;
-  font-weight: 700;
-  background: radial-gradient(circle, rgba(212, 175, 55, 0.14), rgba(0, 0, 0, 0.35));
-  margin-top: 8px;
-}
-
-.cup-rim-highlight {
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  height: 10px;
-  background: linear-gradient(90deg, #5e4918, #d4af37 35%, #f0d780 50%, #8c6d23 80%, #4d3b13);
-}
-
-.cup-base-rim {
-  width: 144px;
-  height: 14px;
-  border-radius: 50%;
-  background: linear-gradient(90deg, #211a14, #4a3c28, #1a1410);
-  margin-top: -7px;
-  z-index: 1;
 }
 
 .cup-actions-row {
@@ -892,64 +861,82 @@ body::before {
   max-width: 310px;
 }
 
-/* ===== 象牙骰子组件 ===== */
+/* ===== 写实 3D 象牙骰子组件 ===== */
 .die {
-  width: 40px;
-  height: 40px;
-  border-radius: 9px;
-  background: linear-gradient(145deg, #fbf7ef 0%, var(--ivory) 65%, #e5dccb 100%);
+  width: 42px;
+  height: 42px;
+  border-radius: 10px;
+  background:
+    radial-gradient(circle at 28% 24%, #ffffff 0%, #f9f3e7 46%, #e7decb 85%, #d6cbb5 100%);
+  border: 1px solid rgba(255, 255, 255, 0.65);
   box-shadow:
-    inset 0 1px 1px rgba(255, 255, 255, 0.9),
-    inset 0 -2px 3px rgba(0, 0, 0, 0.18),
-    0 4px 10px rgba(0, 0, 0, 0.45);
+    inset 1.5px 1.5px 2px rgba(255, 255, 255, 0.92),
+    inset -2px -3px 4px rgba(138, 122, 96, 0.35),
+    0 3px 0 #bfb39c,
+    0 4px 1px #9c907b,
+    0 8px 14px rgba(0, 0, 0, 0.58);
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   grid-template-rows: repeat(3, 1fr);
-  padding: 5px;
+  padding: 5.5px;
   gap: 1px;
   position: relative;
   flex-shrink: 0;
+  transform: rotate(var(--die-rot, 0deg));
+  transition: transform 0.2s ease, box-shadow 0.2s ease, opacity 0.2s ease;
 }
 
 .die.sm {
   width: 32px;
   height: 32px;
-  border-radius: 7px;
+  border-radius: 7.5px;
   padding: 4px;
+  box-shadow:
+    inset 1px 1px 1.5px rgba(255, 255, 255, 0.88),
+    inset -1.5px -2px 3px rgba(138, 122, 96, 0.32),
+    0 2px 0 #bfb39c,
+    0 4px 8px rgba(0, 0, 0, 0.45);
 }
 
 .die.matched {
   box-shadow:
+    inset 1.5px 1.5px 2px rgba(255, 255, 255, 0.95),
+    0 3px 0 #b99738,
     0 0 0 2.5px var(--brass-bright),
-    0 6px 16px rgba(212, 175, 55, 0.45);
-  transform: translateY(-2px);
+    0 8px 20px rgba(212, 175, 55, 0.52);
+  transform: translateY(-3px) rotate(var(--die-rot, 0deg));
 }
 
 .die.dimmed {
-  opacity: 0.4;
+  opacity: 0.36;
+  filter: saturate(0.7);
 }
 
 .die-wild-tag {
   position: absolute;
-  top: -6px;
-  right: -5px;
-  background: var(--emerald-ok);
-  color: #071910;
+  top: -7px;
+  right: -6px;
+  background: linear-gradient(180deg, #4fd18f 0%, #2d9661 100%);
+  color: #06180f;
   font-size: 9px;
   font-weight: 800;
-  padding: 1px 4px;
+  padding: 1px 4.5px;
   border-radius: 4px;
-  line-height: 1.2;
+  line-height: 1.25;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.45);
 }
 
+/* 凹陷雕刻点数 */
 .pip {
-  width: 7px;
-  height: 7px;
+  width: 7.5px;
+  height: 7.5px;
   border-radius: 50%;
-  background: var(--pip-ink);
+  background: radial-gradient(circle at 62% 65%, #3a3a40 0%, #151518 65%, #09090b 100%);
   align-self: center;
   justify-self: center;
-  box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.4);
+  box-shadow:
+    inset 1px 1.5px 2px rgba(0, 0, 0, 0.85),
+    0 0.8px 0.8px rgba(255, 255, 255, 0.75);
 }
 
 .die.sm .pip {
@@ -958,17 +945,20 @@ body::before {
 }
 
 .pip.red {
-  background: var(--pip-red);
+  background: radial-gradient(circle at 60% 65%, #e34242 0%, #b51f1f 62%, #7d1111 100%);
+  box-shadow:
+    inset 1px 1.5px 2px rgba(85, 8, 8, 0.8),
+    0 0.8px 0.8px rgba(255, 240, 235, 0.8);
 }
 
 .pip.big {
-  width: 11px;
-  height: 11px;
+  width: 12.5px;
+  height: 12.5px;
 }
 
 .die.sm .pip.big {
-  width: 8.5px;
-  height: 8.5px;
+  width: 9px;
+  height: 9px;
 }
 
 /* ===== Bid Controls ===== */
