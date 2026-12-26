@@ -1,6 +1,6 @@
-import { soundEngine } from './audio.js';
-import { ShakeDetector } from './motion.js';
-import { P2PTransport } from './p2p.js';
+import { soundEngine } from './audio.js?v=3';
+import { ShakeDetector } from './motion.js?v=3';
+import { P2PTransport } from './p2p.js?v=3';
 
 // ===== 工具函数 =====
 function getOrCreatePlayerId() {
@@ -488,22 +488,24 @@ function setPeeking(flag) {
 
 btnShakeDice.addEventListener('click', triggerManualShake);
 
-// 阻止手机长按弹出系统菜单/选择文本
+// 彻底阻止 iOS Safari 长按选中文本或弹出放大镜/系统菜单
+document.addEventListener('selectstart', (e) => {
+  if (!e.target?.closest?.('input, textarea')) {
+    e.preventDefault();
+  }
+});
 cupArena.addEventListener('contextmenu', (e) => e.preventDefault());
 btnPeekCup.addEventListener('contextmenu', (e) => e.preventDefault());
+btnShakeDice.addEventListener('contextmenu', (e) => e.preventDefault());
 
-// 按住偷看（支持鼠标与触摸）
-btnPeekCup.addEventListener('pointerdown', (e) => {
+function handlePeekStart(e) {
   e.preventDefault();
   soundEngine.unlock();
   if (state.soloMode && state.soloOpened) return;
   setPeeking(true);
-});
-window.addEventListener('pointerup', () => setPeeking(false));
-window.addEventListener('pointercancel', () => setPeeking(false));
+}
 
-// 在色盅本身：如果还没摇过，轻点摇骰子；摇过后按住即可偷看
-cupArena.addEventListener('pointerdown', (e) => {
+function handleCupStart(e) {
   e.preventDefault();
   soundEngine.unlock();
   if (state.soloMode) {
@@ -521,6 +523,22 @@ cupArena.addEventListener('pointerdown', (e) => {
     return;
   }
   setPeeking(true);
+}
+
+// 按住偷看（同时监听 touchstart passive:false 与 pointerdown，彻底屏蔽 iOS 选字）
+btnPeekCup.addEventListener('touchstart', handlePeekStart, { passive: false });
+btnPeekCup.addEventListener('pointerdown', (e) => {
+  if (e.pointerType !== 'touch') handlePeekStart(e);
+});
+window.addEventListener('touchend', () => setPeeking(false));
+window.addEventListener('touchcancel', () => setPeeking(false));
+window.addEventListener('pointerup', () => setPeeking(false));
+window.addEventListener('pointercancel', () => setPeeking(false));
+
+// 在色盅本身：如果还没摇过，轻点摇骰子；摇过后按住即可偷看
+cupArena.addEventListener('touchstart', handleCupStart, { passive: false });
+cupArena.addEventListener('pointerdown', (e) => {
+  if (e.pointerType !== 'touch') handleCupStart(e);
 });
 
 document.getElementById('btn-force-bid').addEventListener('click', () => {

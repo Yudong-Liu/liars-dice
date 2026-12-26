@@ -1,15 +1,20 @@
 /**
- * 物理建模 Web Audio 音效引擎（无外部音频依赖，手机端秒响）
- * - 真实硬质树脂/象牙骰子互撞：超短瞬态冲击 + 多组高 Q 非谐振共振峰（2.4k/4.1k/6.3kHz）
- * - 真实皮质色盅内壁闷弹：低中频空腔阻尼共振（240-480Hz）
- * - 真实 5 颗骰子摇动节奏：每次甩腕形成 3-5 次密集微撞击簇 + 落桌弹跳衰减尾音
+ * 真实录音采样 Web Audio 音效引擎（使用 CC0 真实骰子摇盅与落桌 WAV 录音）
+ * - ./sounds/dice-shake.wav: 真实色盅摇骰子录音
+ * - ./sounds/dice-throw-1.wav / dice-throw-2.wav: 真实骰子落桌滚动录音
+ * - 手机晃动时实时切片播放真实摇盅录音；点击摇骰播放完整摇盅 + 落桌尾音
  */
 class SoundEngine {
   constructor() {
     this.ctx = null;
     this.enabled = true;
+    this.buffers = {
+      shake: null,
+      throw1: null,
+      throw2: null
+    };
+    this.loadingPromise = null;
     this.whiteBuffer = null;
-    this.impulseBuffer = null;
   }
 
   unlock() {
@@ -18,11 +23,12 @@ class SoundEngine {
     if (!AudioCtx) return;
     if (!this.ctx) {
       this.ctx = new AudioCtx();
-      this._buildBuffers(this.ctx);
+      this._buildWhiteNoise(this.ctx);
     }
     if (this.ctx.state === 'suspended') {
       this.ctx.resume().catch(() => {});
     }
+    this._preloadSamples();
   }
 
   setEnabled(flag) {
@@ -30,134 +36,114 @@ class SoundEngine {
     if (this.enabled) this.unlock();
   }
 
-  _buildBuffers(ctx) {
-    // 1. 0.25s 白噪声缓冲（用于皮革摩擦、盅壁闷声）
-    const wLen = Math.floor(ctx.sampleRate * 0.25);
-    this.whiteBuffer = ctx.createBuffer(1, wLen, ctx.sampleRate);
-    const wData = this.whiteBuffer.getChannelData(0);
-    for (let i = 0; i < wLen; i++) {
-      wData[i] = Math.random() * 2 - 1;
-    }
-
-    // 2. 12ms 指数衰减硬质瞬态冲击缓冲（模拟硬质树脂骰子碰撞瞬间）
-    const iLen = Math.floor(ctx.sampleRate * 0.012);
-    this.impulseBuffer = ctx.createBuffer(1, iLen, ctx.sampleRate);
-    const iData = this.impulseBuffer.getChannelData(0);
-    for (let i = 0; i < iLen; i++) {
-      const env = Math.exp(-i / (ctx.sampleRate * 0.0018));
-      iData[i] = (Math.random() * 2 - 1) * env;
-    }
+  _buildWhiteNoise(ctx) {
+    const len = Math.floor(ctx.sampleRate * 0.2);
+    this.whiteBuffer = ctx.createBuffer(1, len, ctx.sampleRate);
+    const d = this.whiteBuffer.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
   }
 
-  /**
-   * 一次真实硬质骰子互撞声（树脂/象牙清脆 "咔哒" 瞬态，无电子滑音感）
-   */
-  _playDieClick(intensity = 0.8, delay = 0) {
-    if (!this.enabled || !this.ctx || !this.impulseBuffer) return;
-    const now = this.ctx.currentTime + delay;
-    const amp = Math.max(0.15, Math.min(1, intensity));
-
-    // 两到三个高 Q 非谐振共振峰，模拟硬塑料/象牙骰子的真实泛音结构
-    const modes = [
-      { freq: 2350 + Math.random() * 650, q: 9.5, gain: 0.42 },
-      { freq: 4100 + Math.random() * 950, q: 11.0, gain: 0.34 },
-      { freq: 6400 + Math.random() * 1400, q: 7.5, gain: 0.2 }
+  _preloadSamples() {
+    if (this.loadingPromise || !this.ctx) return;
+    const files = [
+      ['shake', './sounds/dice-shake.wav'],
+      ['throw1', './sounds/dice-throw-1.wav'],
+      ['throw2', './sounds/dice-throw-2.wav']
     ];
-
-    modes.forEach((m) => {
-      const src = this.ctx.createBufferSource();
-      src.buffer = this.impulseBuffer;
-
-      const bp = this.ctx.createBiquadFilter();
-      bp.type = 'bandpass';
-      bp.frequency.setValueAtTime(m.freq, now);
-      bp.Q.setValueAtTime(m.q, now);
-
-      const g = this.ctx.createGain();
-      g.gain.setValueAtTime(m.gain * amp, now);
-      g.gain.exponentialRampToValueAtTime(0.0008, now + 0.022);
-
-      src.connect(bp);
-      bp.connect(g);
-      g.connect(this.ctx.destination);
-      src.start(now);
-      src.stop(now + 0.024);
-    });
+    this.loadingPromise = Promise.all(
+      files.map(async ([key, url]) => {
+        try {
+          const res = await fetch(url);
+          if (!res.ok) return;
+          const arr = await res.arrayBuffer();
+          this.buffers[key] = await this.ctx.decodeAudioData(arr);
+        } catch {
+          // 加载失败时静默回退
+        }
+      })
+    );
   }
 
-  /**
-   * 骰子撞击皮质色盅内壁的空腔闷响
-   */
-  _playLeatherWallHit(intensity = 0.7, delay = 0) {
-    if (!this.enabled || !this.ctx || !this.whiteBuffer) return;
+  _playBuffer(buffer, { delay = 0, volume = 1, rate = 1, offset = 0, duration } = {}) {
+    if (!this.enabled || !this.ctx || !buffer) return false;
     const now = this.ctx.currentTime + delay;
-    const amp = Math.max(0.15, Math.min(1, intensity));
-
-    // 皮壁低中频空腔滤波噪声
     const src = this.ctx.createBufferSource();
-    src.buffer = this.whiteBuffer;
+    src.buffer = buffer;
+    src.playbackRate.setValueAtTime(rate, now);
 
-    const bp = this.ctx.createBiquadFilter();
-    bp.type = 'bandpass';
-    bp.frequency.setValueAtTime(320 + Math.random() * 160, now);
-    bp.Q.setValueAtTime(2.1, now);
+    const gain = this.ctx.createGain();
+    gain.gain.setValueAtTime(Math.max(0.01, volume), now);
 
-    const g = this.ctx.createGain();
-    g.gain.setValueAtTime(0.001, now);
-    g.gain.linearRampToValueAtTime(0.28 * amp, now + 0.003);
-    g.gain.exponentialRampToValueAtTime(0.001, now + 0.042);
+    src.connect(gain);
+    gain.connect(this.ctx.destination);
 
-    src.connect(bp);
-    bp.connect(g);
-    g.connect(this.ctx.destination);
-    src.start(now);
-    src.stop(now + 0.046);
+    if (duration && offset + duration < buffer.duration) {
+      // 短片段末尾柔和淡出，避免硬切爆音
+      gain.gain.setValueAtTime(Math.max(0.01, volume), now + Math.max(0.02, duration - 0.03));
+      gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+      src.start(now, offset, duration);
+    } else {
+      src.start(now, offset);
+    }
+    return true;
   }
 
   /**
-   * 晃动手机时的单次实时触发：一小簇 2-3 颗骰子互撞 + 皮质盅壁共鸣
+   * 手机实时晃动时触发：从真实摇盅录音中截取一段动态播放
    */
-  playDiceClack(intensity = 0.8, delay = 0) {
+  playDiceClack(intensity = 0.85, delay = 0) {
     if (!this.enabled) return;
     this.unlock();
     if (!this.ctx) return;
 
-    this._playLeatherWallHit(intensity * 0.85, delay);
-    const subHits = 2 + Math.floor(Math.random() * 2);
-    for (let i = 0; i < subHits; i++) {
-      const jitter = delay + i * (0.011 + Math.random() * 0.014);
-      this._playDieClick(intensity * (0.7 + Math.random() * 0.3), jitter);
+    const amp = Math.max(0.25, Math.min(1, intensity));
+    if (this.buffers.shake) {
+      const maxOffset = Math.max(0, this.buffers.shake.duration - 0.24);
+      const offset = Math.random() * maxOffset;
+      this._playBuffer(this.buffers.shake, {
+        delay,
+        volume: 0.9 * amp,
+        rate: 0.94 + Math.random() * 0.14,
+        offset,
+        duration: 0.22
+      });
+    } else if (this.buffers.throw1) {
+      this._playBuffer(this.buffers.throw1, { delay, volume: 0.8 * amp });
     }
   }
 
   /**
-   * 完整摇骰子：4 次甩腕撞击簇 + 扣桌闷响 + 桌面上 5 颗骰子最后弹跳落定尾音
+   * 完整摇骰子：真实色盅摇动录音 + 落桌滚动尾音
    */
-  playShakeSequence() {
+  async playShakeSequence() {
     if (!this.enabled) return;
     this.unlock();
-    if (!this.ctx) return;
+    if (this.loadingPromise) {
+      try {
+        await Promise.race([
+          this.loadingPromise,
+          new Promise((r) => setTimeout(r, 250))
+        ]);
+      } catch {}
+    }
 
-    // 4 次来回甩腕（每次甩到盅顶/盅壁产生一簇 3-4 颗骰子撞击）
-    const strokeOffsets = [0.0, 0.135, 0.275, 0.415];
-    strokeOffsets.forEach((base, sIdx) => {
-      const strokeAmp = sIdx === 3 ? 0.78 : 0.92;
-      this._playLeatherWallHit(strokeAmp, base);
-      const count = 3 + (sIdx % 2);
-      for (let i = 0; i < count; i++) {
-        const dt = base + 0.006 + i * (0.012 + Math.random() * 0.012);
-        this._playDieClick(strokeAmp * (0.65 + Math.random() * 0.35), dt);
+    if (this.buffers.shake) {
+      const rate = 0.95 + Math.random() * 0.1;
+      this._playBuffer(this.buffers.shake, { delay: 0, volume: 0.95, rate });
+      const throwBuf = Math.random() < 0.5 ? this.buffers.throw1 : this.buffers.throw2;
+      if (throwBuf) {
+        const settleAt = Math.min(0.48, Math.max(0.28, this.buffers.shake.duration / rate - 0.15));
+        this._playBuffer(throwBuf, {
+          delay: settleAt,
+          volume: 0.72,
+          rate: 0.96 + Math.random() * 0.08
+        });
       }
-    });
-
-    // 0.54s 色盅重重扣在绒布桌上
-    this.playTableThud(0.54);
-
-    // 0.56s - 0.68s 盅内骰子最后弹跳静止（越跳越轻、间隔拉长）
-    this._playDieClick(0.55, 0.565);
-    this._playDieClick(0.38, 0.595);
-    this._playDieClick(0.24, 0.635);
-    this._playDieClick(0.14, 0.68);
+      this.playTableThud(0.56);
+    } else if (this.buffers.throw1) {
+      this._playBuffer(this.buffers.throw1, { delay: 0, volume: 0.9 });
+      this.playTableThud(0.45);
+    }
   }
 
   /**
@@ -169,44 +155,22 @@ class SoundEngine {
     if (!this.ctx) return;
     const now = this.ctx.currentTime + delay;
 
-    // 低频木桌共鸣
     const osc = this.ctx.createOscillator();
     const gain = this.ctx.createGain();
     osc.type = 'sine';
-    osc.frequency.setValueAtTime(118, now);
+    osc.frequency.setValueAtTime(115, now);
     osc.frequency.exponentialRampToValueAtTime(42, now + 0.095);
 
     gain.gain.setValueAtTime(0.001, now);
-    gain.gain.linearRampToValueAtTime(0.34, now + 0.006);
+    gain.gain.linearRampToValueAtTime(0.26, now + 0.006);
     gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
 
     osc.connect(gain);
     gain.connect(this.ctx.destination);
     osc.start(now);
     osc.stop(now + 0.13);
-
-    // 绒布/皮边触桌瞬间短噪声
-    if (this.whiteBuffer) {
-      const n = this.ctx.createBufferSource();
-      n.buffer = this.whiteBuffer;
-      const lp = this.ctx.createBiquadFilter();
-      lp.type = 'lowpass';
-      lp.frequency.setValueAtTime(520, now);
-      const ng = this.ctx.createGain();
-      ng.gain.setValueAtTime(0.001, now);
-      ng.gain.linearRampToValueAtTime(0.18, now + 0.004);
-      ng.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
-      n.connect(lp);
-      lp.connect(ng);
-      ng.connect(this.ctx.destination);
-      n.start(now);
-      n.stop(now + 0.055);
-    }
   }
 
-  /**
-   * 掀起色盅时的轻微皮革摩擦气流声
-   */
   playCupLift() {
     if (!this.enabled) return;
     this.unlock();
@@ -223,7 +187,7 @@ class SoundEngine {
 
     const gain = this.ctx.createGain();
     gain.gain.setValueAtTime(0.001, now);
-    gain.gain.linearRampToValueAtTime(0.08, now + 0.03);
+    gain.gain.linearRampToValueAtTime(0.07, now + 0.03);
     gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
 
     src.connect(filter);
@@ -260,7 +224,9 @@ class SoundEngine {
     if (!this.ctx) return;
 
     this.playCupLift();
-    this._playDieClick(0.4, 0.05);
+    if (this.buffers.throw2) {
+      this._playBuffer(this.buffers.throw2, { delay: 0.04, volume: 0.55 });
+    }
     const notes = isPositive ? [523.25, 659.25, 783.99] : [392.0, 349.23, 293.66];
     notes.forEach((freq, i) => {
       const now = this.ctx.currentTime + 0.08 + i * 0.085;
@@ -270,7 +236,7 @@ class SoundEngine {
       osc.frequency.setValueAtTime(freq, now);
 
       gain.gain.setValueAtTime(0.001, now);
-      gain.gain.linearRampToValueAtTime(0.12, now + 0.015);
+      gain.gain.linearRampToValueAtTime(0.11, now + 0.015);
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
 
       osc.connect(gain);
