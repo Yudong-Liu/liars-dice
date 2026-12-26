@@ -488,6 +488,10 @@ function setPeeking(flag) {
 
 btnShakeDice.addEventListener('click', triggerManualShake);
 
+// 阻止手机长按弹出系统菜单/选择文本
+cupArena.addEventListener('contextmenu', (e) => e.preventDefault());
+btnPeekCup.addEventListener('contextmenu', (e) => e.preventDefault());
+
 // 按住偷看（支持鼠标与触摸）
 btnPeekCup.addEventListener('pointerdown', (e) => {
   e.preventDefault();
