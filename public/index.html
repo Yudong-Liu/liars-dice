@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b1110" />
+  <meta name="description" content="大话骰 (Liar's Dice) 2-6人实时联机手机小游戏，支持摇手机摇骰子、经典酒吧飞/斋规则、完整回合叫点与面对面纯电子色盅双模式。" />
+  <title>大话骰 · 酒吧色盅联机版</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='6' y='6' width='52' height='52' rx='12' fill='%23F6F0E4' stroke='%23D4AF37' stroke-width='4'/%3E%3Ccircle cx='32' cy='32' r='8' fill='%23C42828'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;600;700&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Toast 提示 -->
+    <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+    <!-- 1. 首页 / 建房与加入 -->
+    <main id="screen-home" class="screen screen-home active">
+      <div class="home-card">
+        <header class="brand-header">
+          <div class="brand-emblem" aria-hidden="true">
+            <svg viewBox="0 0 64 64" width="44" height="44" fill="none">
+              <rect x="10" y="10" width="44" height="44" rx="10" fill="#F6F0E4" stroke="#D4AF37" stroke-width="2.5"/>
+              <circle cx="32" cy="32" r="6.5" fill="#C42828"/>
+            </svg>
+          </div>
+          <h1>大话骰</h1>
+          <p class="brand-sub">2–6人联机色盅 · 经典酒吧规则</p>
+        </header>
+
+        <section class="form-section">
+          <label class="field-label" for="input-nickname">你的昵称</label>
+          <input
+            id="input-nickname"
+            type="text"
+            class="text-input"
+            maxlength="12"
+            placeholder="例如：阿杰、酒神..."
+            autocomplete="nickname"
+          />
+        </section>
+
+        <div class="home-tabs" role="tablist">
+          <button id="tab-create" class="tab-btn active" role="tab" aria-selected="true">创建房间</button>
+          <button id="tab-join" class="tab-btn" role="tab" aria-selected="false">加入房间</button>
+        </div>
+
+        <!-- 创建房间面板 -->
+        <section id="panel-create" class="tab-panel active">
+          <div class="mode-selector">
+            <button type="button" class="mode-option active" data-mode="turn">
+              <div class="mode-title">完整回合叫点</div>
+              <div class="mode-desc">轮流叫点、开盅自动结算；支持飞/斋及斋后+2变回飞</div>
+            </button>
+            <button type="button" class="mode-option" data-mode="cup">
+              <div class="mode-title">面对面纯电子色盅</div>
+              <div class="mode-desc">线下口头叫点，手机只管摇骰子、按住偷看与全员同步开盅</div>
+            </button>
+          </div>
+          <button id="btn-create-room" class="btn btn-primary btn-lg">创建桌面</button>
+        </section>
+
+        <!-- 加入房间面板 -->
+        <section id="panel-join" class="tab-panel">
+          <label class="field-label" for="input-room-code">4 位房间号</label>
+          <input
+            id="input-room-code"
+            type="text"
+            class="text-input room-code-input"
+            maxlength="4"
+            placeholder="例如：A7K9"
+            autocapitalize="characters"
+            autocomplete="off"
+          />
+          <button id="btn-join-room" class="btn btn-primary btn-lg">进入房间</button>
+        </section>
+
+        <footer class="rules-footnote">
+          <span>每人 5 颗骰子</span>
+          <span>·</span>
+          <span>默认 1 点万能（飞）</span>
+          <span>·</span>
+          <span>叫斋后 +2 可变回飞</span>
+        </footer>
+      </div>
+    </main>
+
+    <!-- 2. 房间等待大厅 -->
+    <section id="screen-lobby" class="screen screen-lobby">
+      <header class="top-bar">
+        <button id="btn-lobby-leave" class="icon-btn" title="离开房间">← 退出</button>
+        <div class="room-pill" id="lobby-room-pill">
+          <span class="pill-label">房号</span>
+          <strong id="lobby-room-code">----</strong>
+        </div>
+        <button id="btn-copy-invite" class="icon-btn accent-btn">复制邀请</button>
+      </header>
+
+      <div class="lobby-body">
+        <div class="lobby-banner">
+          <h2 id="lobby-mode-title">完整回合叫点模式</h2>
+          <p id="lobby-mode-desc">等待好友加入（2–6人），进入后可摇手机摇骰子</p>
+        </div>
+
+        <div id="lobby-host-mode-switch" class="host-mode-switch hidden">
+          <button class="chip-btn" data-switch-mode="turn">完整回合叫点</button>
+          <button class="chip-btn" data-switch-mode="cup">面对面纯电子色盅</button>
+        </div>
+
+        <div class="players-grid-header">
+          <span>已入座玩家</span>
+          <span id="lobby-player-count">0 / 6</span>
+        </div>
+        <ul id="lobby-players-list" class="lobby-players-list"></ul>
+
+        <div class="lobby-footer">
+          <button id="btn-start-game" class="btn btn-primary btn-lg hidden">开始游戏</button>
+          <p id="lobby-wait-hint" class="muted-hint">等待房主开始游戏...</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. 游戏主桌面（色盅 + 叫点 / 电子色盅 + 开盅结果） -->
+    <section id="screen-game" class="screen screen-game">
+      <!-- 顶部状态栏 -->
+      <header class="top-bar game-top-bar">
+        <div class="top-left">
+          <span id="game-room-code" class="mini-code">----</span>
+          <span id="game-round-badge" class="mini-badge">第 1 局</span>
+        </div>
+        <div class="top-actions">
+          <button id="btn-motion-toggle" class="icon-btn" title="开启手机摇一摇">摇一摇</button>
+          <button id="btn-sound-toggle" class="icon-btn" title="音效开关">音效开</button>
+          <button id="btn-rules-modal" class="icon-btn" title="查看规则">规则</button>
+          <button id="btn-game-leave" class="icon-btn" title="离开">退出</button>
+        </div>
+      </header>
+
+      <!-- 玩家座位条 -->
+      <div id="players-strip" class="players-strip" aria-label="玩家列表"></div>
+
+      <!-- 主舞台区：在「摇骰/叫点」与「全员开盅结果」之间切换 -->
+      <div class="game-stage">
+        <!-- 实时叫点状态横幅（回合模式） -->
+        <div id="bid-banner" class="bid-banner hidden">
+          <div class="bid-banner-main">
+            <span id="bid-banner-label" class="bid-label">当前叫点</span>
+            <div id="bid-banner-value" class="bid-value">等待首叫...</div>
+          </div>
+          <div id="bid-rule-pill" class="rule-state-pill fei">飞 · 1点万能</div>
+        </div>
+
+        <!-- 色盅舞台（非开盅阶段） -->
+        <div id="cup-stage" class="cup-stage">
+          <div id="turn-status-text" class="stage-status">摇动手机或点击色盅开始摇骰</div>
+
+          <div class="cup-arena" id="cup-arena" role="button" tabindex="0" aria-label="色盅交互区">
+            <!-- 桌垫光圈 -->
+            <div class="cup-coaster">
+              <!-- 玩家自己的5颗骰子（藏在色盅下） -->
+              <div id="my-dice-tray" class="my-dice-tray"></div>
+            </div>
+
+            <!-- 皮质色盅主体 -->
+            <div id="dice-cup" class="dice-cup">
+              <div class="cup-top-cap"></div>
+              <div class="cup-body">
+                <div class="cup-stitching"></div>
+                <div class="cup-emblem">骰</div>
+                <div class="cup-rim-highlight"></div>
+              </div>
+              <div class="cup-base-rim"></div>
+            </div>
+          </div>
+
+          <!-- 色盅下方快捷动作栏 -->
+          <div class="cup-actions-row">
+            <button id="btn-shake-dice" class="btn btn-secondary">摇骰子</button>
+            <button id="btn-peek-cup" class="btn btn-outline">按住偷看</button>
+          </div>
+          <button id="btn-force-bid" class="btn btn-ghost hidden">全员立即开始叫点（房主）</button>
+        </div>
+
+        <!-- 叫点操作面板（回合模式，轮到自己时显示） -->
+        <div id="bid-controls" class="bid-controls hidden">
+          <div class="bid-controls-row">
+            <div class="qty-control">
+              <button id="btn-qty-minus" class="stepper-btn" type="button" aria-label="减少数量">−</button>
+              <div class="qty-display">
+                <strong id="bid-qty-val">3</strong>
+                <span>个</span>
+              </div>
+              <button id="btn-qty-plus" class="stepper-btn" type="button" aria-label="增加数量">+</button>
+            </div>
+
+            <div class="zhai-toggle" role="group" aria-label="飞或斋">
+              <button id="btn-mode-fei" class="toggle-seg active" type="button">飞（万能1）</button>
+              <button id="btn-mode-zhai" class="toggle-seg" type="button">斋（不含1）</button>
+            </div>
+          </div>
+
+          <div class="face-picker" id="face-picker" role="group" aria-label="选择点数">
+            <!-- JS 渲染 1-6 骰面按钮 -->
+          </div>
+
+          <div id="bid-hint-line" class="bid-hint-line">请选择数量与点数</div>
+
+          <div class="bid-submit-row">
+            <button id="btn-challenge" class="btn btn-danger" type="button">开！质疑</button>
+            <button id="btn-place-bid" class="btn btn-primary" type="button">确认叫点</button>
+          </div>
+        </div>
+
+        <!-- 面对面纯电子色盅操作栏 -->
+        <div id="cup-mode-controls" class="cup-mode-controls hidden">
+          <p class="cup-mode-tip">面对面口头叫点 · 确认开盅后全员手机同步亮牌</p>
+          <button id="btn-cup-reveal-all" class="btn btn-danger btn-lg">全员开盅！</button>
+        </div>
+
+        <!-- 全员开盅结果面板 -->
+        <div id="reveal-panel" class="reveal-panel hidden">
+          <div id="reveal-summary" class="reveal-summary"></div>
+
+          <!-- 纯电子色盅模式：快捷点算条 -->
+          <div id="cup-counter-bar" class="cup-counter-bar hidden">
+            <div class="counter-bar-top">
+              <span>点击点数快速统计全桌：</span>
+              <div class="mini-zhai-switch">
+                <button id="counter-fei" class="mini-seg active" type="button">飞</button>
+                <button id="counter-zhai" class="mini-seg" type="button">斋</button>
+              </div>
+            </div>
+            <div id="counter-faces" class="counter-faces"></div>
+            <div id="counter-result-text" class="counter-result-text"></div>
+          </div>
+
+          <div id="reveal-players-list" class="reveal-players-list"></div>
+
+          <div class="reveal-footer">
+            <button id="btn-next-round" class="btn btn-primary btn-lg">再来一局</button>
+            <button id="btn-back-lobby" class="btn btn-ghost hidden">返回大厅换模式</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 规则弹窗 -->
+    <div id="modal-rules" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-rules-title">
+      <div class="modal-card">
+        <div class="modal-header">
+          <h3 id="modal-rules-title">经典酒吧大话骰规则</h3>
+          <button id="btn-close-rules" class="icon-btn" aria-label="关闭">✕</button>
+        </div>
+        <div class="modal-body">
+          <ul>
+            <li><strong>每人 5 颗骰子</strong>，摇完后可按住色盅偷看自己的点数。</li>
+            <li><strong>默认「飞」（1 点万能）</strong>：1 点可以当作任意点数（2–6）统计。</li>
+            <li><strong>叫「斋」或直接叫「1 点」</strong>：1 点失去万能效果，仅算作 1 点本身；从「飞」转「斋」同数量即可叫。</li>
+            <li><strong>斋变回飞（+2 规则）</strong>：当前为「斋」时，若想变回「飞（非斋）」，叫点数量必须比当前<strong>至少 +2</strong>。</li>
+            <li><strong>开盅结算</strong>：质疑开盅后全员手机同步亮牌；若全桌符合点数总数 ≥ 叫点数量，则开盅者输（喝一杯）；否则叫点者输。</li>
+            <li><strong>手机摇一摇</strong>：点击顶部「摇一摇」授权传感器后，直接晃动手机即可摇骰子并伴随声效。</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

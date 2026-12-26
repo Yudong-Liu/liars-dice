@@ -1,0 +1,18 @@
+{
+  "name": "liars-dice-bar",
+  "version": "1.0.0",
+  "description": "大话骰 (Liar's Dice) 2-6人实时联机手机小游戏，支持摇手机摇骰子、音效、完整回合叫点与纯电子色盅双模式。",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "test": "node --test tests/*.test.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "socket.io": "^4.8.1"
+  }
+}
